@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vibe Pomodoro</title>
+  <style>
+    :root{
+      --bg: #0b0f1a;
+      --card: rgba(255,255,255,.06);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.65);
+      --accent: #8be9fd;
+      --accent2:#bd93f9;
+      --danger:#ff5555;
+      --ok:#50fa7b;
+      --shadow: 0 18px 40px rgba(0,0,0,.35);
+      --radius: 20px;
+    }
+    [data-theme="light"]{
+      --bg: #f7f7fb;
+      --card: rgba(0,0,0,.06);
+      --text: rgba(0,0,0,.88);
+      --muted: rgba(0,0,0,.55);
+      --accent: #2563eb;
+      --accent2:#7c3aed;
+      --shadow: 0 18px 40px rgba(0,0,0,.12);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Heiti TC", Arial;
+      background:
+        radial-gradient(900px 500px at 10% 15%, rgba(139,233,253,.18), transparent 55%),
+        radial-gradient(900px 500px at 90% 10%, rgba(189,147,249,.16), transparent 55%),
+        radial-gradient(900px 500px at 50% 90%, rgba(80,250,123,.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: 28px 14px;
+    }
+    .wrap{
+      width:min(980px, 100%);
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:16px;
+    }
+    @media (max-width: 860px){ .wrap{grid-template-columns:1fr} }
+    .card{
+      background: linear-gradient(180deg, var(--card), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: 18px;
+      backdrop-filter: blur(10px);
+    }
+    [data-theme="light"] .card{
+      border: 1px solid rgba(0,0,0,.10);
+      background: linear-gradient(180deg, var(--card), rgba(0,0,0,.02));
+    }
+    .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom: 10px;}
+    .brand{display:flex; align-items:center; gap:10px; user-select:none;}
+    .dot{width:12px;height:12px;border-radius:999px; background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 0 18px rgba(139,233,253,.35);}
+    .title{font-weight:800; letter-spacing:.2px;}
+    .subtitle{font-size: 12px; color: var(--muted); margin-top: 2px;}
+    .chiprow{display:flex; gap:8px; flex-wrap:wrap;}
+    .chip{
+      font-size:12px; padding: 8px 10px; border-radius:999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      cursor:pointer;
+      transition: .15s transform, .15s background, .15s color;
+      user-select:none;
+    }
+    [data-theme="light"] .chip{border: 1px solid rgba(0,0,0,.12); background: rgba(0,0,0,.04);}
+    .chip:hover{transform: translateY(-1px); color: var(--text);}
+    .chip.active{color: var(--text); background: rgba(139,233,253,.12); border-color: rgba(139,233,253,.35);}
+    .center{display:grid; place-items:center; padding: 10px 0 6px;}
+    .ring{width: 320px; max-width: 82vw; aspect-ratio: 1/1; position:relative; display:grid; place-items:center;}
+    .time{font-size: 64px; font-weight: 900; letter-spacing: 1px;}
+    .mode{margin-top: 8px; font-size: 14px; color: var(--muted);}
+    .hint{margin-top: 10px; font-size: 12px; color: var(--muted); text-align:center; line-height: 1.4;}
+    .controls{display:flex; gap:10px; justify-content:center; margin-top: 12px; flex-wrap:wrap;}
+    button{
+      appearance:none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 14px;
+      cursor:pointer;
+      transition: .15s transform, .15s background, .15s border;
+      user-select:none;
+      font-weight: 700;
+    }
+    [data-theme="light"] button{border: 1px solid rgba(0,0,0,.14); background: rgba(0,0,0,.04);}
+    button:hover{transform: translateY(-1px); background: rgba(255,255,255,.10);}
+    .primary{background: linear-gradient(90deg, rgba(139,233,253,.22), rgba(189,147,249,.18)); border-color: rgba(139,233,253,.35);}
+    .danger{ border-color: rgba(255,85,85,.35); background: rgba(255,85,85,.08);}
+    .ghost{ background: transparent; }
+    .small{ padding: 10px 12px; font-weight: 700; font-size: 13px; border-radius: 12px;}
+    .grid{display:grid; gap:12px;}
+    .row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+    .label{color: var(--muted); font-size: 13px;}
+    .value{font-weight: 800;}
+    .divider{height:1px; background: rgba(255,255,255,.10); margin: 8px 0;}
+    [data-theme="light"] .divider{background: rgba(0,0,0,.10);}
+    .toggle{display:flex; align-items:center; gap:10px; font-size:13px; color: var(--muted); user-select:none;}
+    .switch{
+      width:44px;height:26px;border-radius:999px;
+      background: rgba(255,255,255,.10);
+      border: 1px solid rgba(255,255,255,.12);
+      position:relative; cursor:pointer; flex: 0 0 auto;
+    }
+    [data-theme="light"] .switch{background: rgba(0,0,0,.08); border: 1px solid rgba(0,0,0,.12);}
+    .knob{
+      width:20px;height:20px;border-radius:999px;
+      background: var(--text);
+      position:absolute; top:50%; left:4px;
+      transform: translateY(-50%);
+      transition: .18s left, .18s background;
+    }
+    .switch.on{ background: rgba(80,250,123,.18); border-color: rgba(80,250,123,.35);}
+    .switch.on .knob{ left: 20px; background: white;}
+
+    input[type="number"], input[type="text"], select{
+      padding: 10px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      font-weight: 800;
+      outline:none;
+    }
+    input[type="number"]{ width:92px; }
+    select{ width: 100%; }
+    [data-theme="light"] input[type="number"], [data-theme="light"] input[type="text"], [data-theme="light"] select{
+      border: 1px solid rgba(0,0,0,.14);
+      background: rgba(0,0,0,.04);
+    }
+    .focusOnly .rightPanel{display:none;}
+    .focusOnly .wrap{grid-template-columns: 1fr;}
+    .badge{
+      font-size:12px; padding: 6px 10px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      color: var(--muted);
+      background: rgba(255,255,255,.05);
+    }
+    .statusLine{
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .statusOk{ color: rgba(80,250,123,.95); }
+    .statusBad{ color: rgba(255,85,85,.95); }
+    .fileInput{
+      display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    }
+    input[type="file"]{max-width: 100%;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- LEFT: Timer -->
+    <section class="card">
+      <div class="topbar">
+        <div class="brand">
+          <div class="dot"></div>
+          <div>
+            <div class="title">Vibe Pomodoro</div>
+            <div class="subtitle">Space：開始/暫停　R：重置　S：跳過</div>
+          </div>
+        </div>
+        <div class="chiprow">
+          <div class="chip" id="themeBtn">🌗 主題</div>
+          <div class="chip" id="focusBtn">🎧 專注</div>
+        </div>
+      </div>
+
+      <div class="chiprow" style="margin: 8px 0 0;">
+        <div class="chip active" data-mode="focus">專注</div>
+        <div class="chip" data-mode="short">短休</div>
+        <div class="chip" data-mode="long">長休</div>
+        <span class="badge" id="cycleBadge">第 0 / 4 顆番茄</span>
+      </div>
+
+      <div class="center">
+        <div class="ring">
+          <svg width="100%" height="100%" viewBox="0 0 220 220" style="position:absolute; inset:0;">
+            <circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="14"></circle>
+            <circle id="progressCircle" cx="110" cy="110" r="92" fill="none"
+              stroke="url(#g)" stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="578" stroke-dashoffset="578"
+              transform="rotate(-90 110 110)"
+              style="color: var(--accent); filter: drop-shadow(0 0 10px rgba(139,233,253,.25));">
+            </circle>
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="currentColor" />
+                <stop offset="1" stop-color="currentColor" />
+              </linearGradient>
+            </defs>
+          </svg>
+
+          <div style="position:relative; text-align:center;">
+            <div class="time" id="timeText">25:00</div>
+            <div class="mode" id="modeText">專注中</div>
+            <div class="hint" id="hintText">目標：專心把一件事做完。<br/>完成 4 次專注 → 長休。</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="primary" id="startBtn">▶ 開始</button>
+          <button class="small" id="skipBtn">⏭ 跳過</button>
+          <button class="small danger" id="resetBtn">↺ 重置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT -->
+    <section class="card rightPanel">
+      <div class="topbar" style="margin-bottom:6px;">
+        <div>
+          <div class="title">設定 & 統計</div>
+          <div class="subtitle">設定會自動保存到瀏覽器</div>
+        </div>
+        <div class="chiprow">
+          <div class="chip" id="notifyBtn">🔔 通知</div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="row"><div class="label">專注 (分鐘)</div><input type="number" min="1" max="180" id="focusMin" /></div>
+        <div class="row"><div class="label">短休 (分鐘)</div><input type="number" min="1" max="60" id="shortMin" /></div>
+        <div class="row"><div class="label">長休 (分鐘)</div><input type="number" min="1" max="90" id="longMin" /></div>
+        <div class="row"><div class="label">每幾顆番茄長休</div><input type="number" min="2" max="12" id="longEvery" /></div>
+
+        <div class="divider"></div>
+
+        <div class="row"><div class="toggle"><div class="switch" id="autoSwitch"><div class="knob"></div></div><div>時間到自動切換下一段</div></div></div>
+        <div class="row"><div class="toggle"><div class="switch" id="autoStart"><div class="knob"></div></div><div>切換後自動開始倒數</div></div></div>
+        <div class="row"><div class="toggle"><div class="switch" id="soundSwitch"><div class="knob"></div></div><div>結束音效提示</div></div></div>
+
+        <!-- ===== 背景音樂（本機 MP3） ===== -->
+        <div class="divider"></div>
+
+        <div class="title" style="font-size:16px;">背景音樂（本機 MP3）</div>
+        <div class="subtitle" style="margin:6px 0 10px;">
+          第一次要你手動選檔（瀏覽器規定）。選過後會記住，下次打開自動載入上次那首，按播放就能聽。
+        </div>
+
+        <div class="row">
+          <div class="toggle">
+            <div class="switch" id="localEnable"><div class="knob"></div></div>
+            <div>啟用背景音樂</div>
+          </div>
+        </div>
+
+        <div class="row" style="align-items:flex-start; flex-direction:column; gap:8px;">
+          <div class="label">今天想聽哪一首？（音樂庫）</div>
+          <select id="trackSelect">
+            <option value="">（尚未加入音樂）</option>
+          </select>
+        </div>
+
+        <div class="fileInput">
+          <input id="filePicker" type="file" accept="audio/*" />
+          <button class="small" id="addTrackBtn">➕ 加入音樂庫</button>
+          <button class="small danger" id="removeTrackBtn">🗑 移除這首</button>
+        </div>
+
+        <div class="row" style="gap:8px; flex-wrap:wrap; justify-content:flex-start;">
+          <button class="small primary" id="localPlayBtn">▶ 播放</button>
+          <button class="small" id="localPauseBtn">⏸ 暫停</button>
+          <button class="small danger" id="localStopBtn">⏹ 停止</button>
+        </div>
+
+        <div class="row" style="justify-content:flex-start;">
+          <div class="label">音量</div>
+          <input id="localVol" type="range" min="0" max="100" step="1" style="width:180px;" />
+          <div class="value" id="localVolText">20</div>
+        </div>
+
+        <div class="row">
+          <div class="toggle">
+            <div class="switch" id="loopSwitch"><div class="knob"></div></div>
+            <div>循環播放（Lo-fi 讀書很需要）</div>
+          </div>
+        </div>
+
+        <div class="statusLine" id="localStatus">狀態：未載入音樂</div>
+       
+
+
+<div class="divider"></div>
+
+<div class="title" style="font-size:16px;">不知道去哪裡找輕音樂 MP3？（合法來源）</div>
+<div class="subtitle" style="margin:6px 0 10px;">
+  建議優先用這些「可合法下載」的音樂素材站（有些需要註明作者/用途限制，下載前看一下授權說明）。
+</div>
+
+<div class="grid" style="gap:10px;">
+  <div class="row" style="justify-content:flex-start; gap:10px; flex-wrap:wrap;">
+    <a class="chip" href=https://yt1s.ai/zh-tw/youtube-to-mp3/" target="_blank" rel="noopener">MP3</a>
+    <a class="chip" href="https://pixabay.com/music/" target="_blank" rel="noopener">Pixabay Music</a>
+    <a class="chip" href="https://freemusicarchive.org/" target="_blank" rel="noopener">Free Music Archive</a>
+    <a class="chip" href="https://incompetech.com/music/" target="_blank" rel="noopener">Incompetech</a>
+  </div>
+  <div class="statusLine">
+    小提醒：若下載的是 .zip，解壓縮後把 mp3 用「加入音樂庫」放進來就能播放。
+  </div>
+ <div class="statusLine" style="margin-top:8px;">
+  提示：如果你點下載後被帶到其他頁面（例如廣告或新分頁），不用緊張。請關掉/返回到原本的頁面，再照著頁面指示完成下載。
+</div>
+</div>
+
+        <audio id="bgAudio" preload="auto"></audio>
+        <!-- ============================ -->
+
+        <div class="divider"></div>
+
+        <div class="row"><div class="label">今天完成番茄</div><div class="value" id="todayCount">0</div></div>
+        <div class="row"><div class="label">總完成番茄</div><div class="value" id="totalCount">0</div></div>
+
+        <div class="controls" style="justify-content:flex-start;">
+          <button class="ghost" id="clearTodayBtn">清空今天</button>
+          <button class="ghost danger" id="clearAllBtn">清空全部</button>
+          <button class="ghost danger" id="clearMusicBtn">清空音樂庫</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = (s)=>document.querySelector(s);
+    const chips = [...document.querySelectorAll('.chip[data-mode]')];
+
+    const progressCircle = $('#progressCircle');
+    const timeText = $('#timeText');
+    const modeText = $('#modeText');
+    const hintText = $('#hintText');
+    const startBtn = $('#startBtn');
+    const resetBtn = $('#resetBtn');
+    const skipBtn = $('#skipBtn');
+
+    const focusMin = $('#focusMin');
+    const shortMin = $('#shortMin');
+    const longMin  = $('#longMin');
+    const longEvery= $('#longEvery');
+
+    const autoSwitch = $('#autoSwitch');
+    const autoStart  = $('#autoStart');
+    const soundSwitch= $('#soundSwitch');
+
+    const todayCount = $('#todayCount');
+    const totalCount = $('#totalCount');
+    const cycleBadge = $('#cycleBadge');
+
+    const themeBtn = $('#themeBtn');
+    const focusBtn = $('#focusBtn');
+    const notifyBtn = $('#notifyBtn');
+
+    const clearTodayBtn = $('#clearTodayBtn');
+    const clearAllBtn = $('#clearAllBtn');
+    const clearMusicBtn = $('#clearMusicBtn');
+
+    // Local music UI
+    const localEnable = $('#localEnable');
+    const trackSelect = $('#trackSelect');
+    const filePicker = $('#filePicker');
+    const addTrackBtn = $('#addTrackBtn');
+    const removeTrackBtn = $('#removeTrackBtn');
+
+    const localPlayBtn = $('#localPlayBtn');
+    const localPauseBtn = $('#localPauseBtn');
+    const localStopBtn = $('#localStopBtn');
+
+    const localVol = $('#localVol');
+    const localVolText = $('#localVolText');
+    const loopSwitch = $('#loopSwitch');
+    const localStatus = $('#localStatus');
+
+    const bgAudio = $('#bgAudio');
+
+    const CIRC = 2 * Math.PI * 92;
+    progressCircle.setAttribute('stroke-dasharray', String(CIRC));
+
+    const STORAGE_KEY = 'vibe_pomodoro_localmp3_v1';
+
+    const defaults = {
+      theme: 'dark',
+      focusOnly: false,
+      mode: 'focus',
+      durations: { focus: 25, short: 5, long: 15 },
+      longEvery: 4,
+      autoSwitch: true,
+      autoStart: false,
+      sound: true,
+      notify: false,
+
+      musicLocal: {
+        enabled: false,
+        volume: 20,
+        loop: true,
+        lastTrackId: null
+      },
+
+      totalPomodoros: 0,
+      daily: {}
+    };
+
+    let state = loadState();
+
+    // timer runtime
+    let running = false;
+    let endAt = null;
+    let remainMs = getModeMs(state.mode);
+    let tickHandle = null;
+    let completedInCycle = 0;
+
+    // ===== IndexedDB for MP3 library =====
+    const DB_NAME = 'vibe_pomodoro_audio_db';
+    const DB_VER = 1;
+    const STORE = 'tracks';
+    let currentObjectUrl = null;
+
+    function setLocalStatus(msg, kind=''){
+      localStatus.classList.remove('statusOk','statusBad');
+      if(kind==='ok') localStatus.classList.add('statusOk');
+      if(kind==='bad') localStatus.classList.add('statusBad');
+      localStatus.textContent = `狀態：${msg}`;
+    }
+
+    function openDB(){
+      return new Promise((resolve, reject)=>{
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = (e)=>{
+          const db = req.result;
+          if(!db.objectStoreNames.contains(STORE)){
+            db.createObjectStore(STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = ()=> resolve(req.result);
+        req.onerror = ()=> reject(req.error);
+      });
+    }
+
+    async function dbPutTrack(track){
+      const db = await openDB();
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(track);
+        tx.oncomplete = ()=> resolve();
+        tx.onerror = ()=> reject(tx.error);
+      });
+    }
+
+    async function dbGetAllTracks(){
+      const db = await openDB();
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = ()=> resolve(req.result || []);
+        req.onerror = ()=> reject(req.error);
+      });
+    }
+
+    async function dbGetTrack(id){
+      const db = await openDB();
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).get(id);
+        req.onsuccess = ()=> resolve(req.result || null);
+        req.onerror = ()=> reject(req.error);
+      });
+    }
+
+    async function dbDeleteTrack(id){
+      const db = await openDB();
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = ()=> resolve();
+        tx.onerror = ()=> reject(tx.error);
+      });
+    }
+
+    async function dbClearAllTracks(){
+      const db = await openDB();
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = ()=> resolve();
+        tx.onerror = ()=> reject(tx.error);
+      });
+    }
+
+    function getTodayKey(){
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth()+1).padStart(2,'0');
+      const day = String(d.getDate()).padStart(2,'0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return structuredClone(defaults);
+        const obj = JSON.parse(raw);
+        return deepMerge(structuredClone(defaults), obj);
+      }catch(e){
+        return structuredClone(defaults);
+      }
+    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function deepMerge(base, extra){
+      for(const k in extra){
+        if(extra[k] && typeof extra[k]==='object' && !Array.isArray(extra[k])){
+          base[k] = deepMerge(base[k] ?? {}, extra[k]);
+        }else base[k] = extra[k];
+      }
+      return base;
+    }
+
+    function getModeMs(mode){
+      const min = state.durations[mode];
+      return Math.max(1, min) * 60 * 1000;
+    }
+    function fmt(ms){
+      const s = Math.max(0, Math.floor(ms/1000));
+      const mm = String(Math.floor(s/60)).padStart(2,'0');
+      const ss = String(s%60).padStart(2,'0');
+      return `${mm}:${ss}`;
+    }
+    function setProgress(msLeft, msTotal){
+      const p = msTotal<=0 ? 0 : (msLeft / msTotal);
+      const offset = CIRC * (1 - p);
+      progressCircle.setAttribute('stroke-dashoffset', String(offset));
+    }
+
+    function setMode(mode, {fromAuto=false} = {}){
+      state.mode = mode;
+      saveState();
+
+      chips.forEach(c => c.classList.toggle('active', c.dataset.mode===mode));
+
+      const labels = { focus: '專注中', short: '短休中', long: '長休中' };
+      const hints = {
+        focus: '目標：專心把一件事做完。<br/>完成多次專注 → 長休。',
+        short: '站起來喝水、走兩步，別滑太久手機。',
+        long:  '好好放鬆，補能量，等一下再戰。'
+      };
+      modeText.textContent = labels[mode];
+      hintText.innerHTML = hints[mode];
+
+      stopTimer(false);
+      remainMs = getModeMs(mode);
+      endAt = null;
+      render();
+
+      if(fromAuto && state.autoStart) startTimer();
+    }
+
+    function render(){
+      const msTotal = getModeMs(state.mode);
+      const msLeft = running ? Math.max(0, endAt - Date.now()) : remainMs;
+      timeText.textContent = fmt(msLeft);
+      setProgress(msLeft, msTotal);
+
+      const todayKey = getTodayKey();
+      const today = state.daily[todayKey] ?? 0;
+      todayCount.textContent = String(today);
+      totalCount.textContent = String(state.totalPomodoros);
+
+      cycleBadge.textContent = `第 ${completedInCycle} / ${state.longEvery} 顆番茄`;
+      startBtn.textContent = running ? '⏸ 暫停' : (remainMs < msTotal ? '▶ 繼續' : '▶ 開始');
+    }
+
+    function startTimer(){
+      if(running) return;
+      running = true;
+      endAt = Date.now() + remainMs;
+      tickHandle = setInterval(tick, 250);
+      render();
+    }
+    function stopTimer(keepRemain=true){
+      if(tickHandle) clearInterval(tickHandle);
+      tickHandle = null;
+      if(running){
+        const left = Math.max(0, endAt - Date.now());
+        if(keepRemain) remainMs = left;
+      }
+      running = false;
+      endAt = null;
+      render();
+    }
+    function resetTimer(){ stopTimer(false); remainMs = getModeMs(state.mode); render(); }
+    function skipSegment(){ stopTimer(false); goNext(true); }
+
+    function goNext(fromAuto=false){
+      if(state.mode === 'focus'){
+        incrementPomodoro();
+        completedInCycle += 1;
+        const shouldLong = (completedInCycle >= state.longEvery);
+        if(shouldLong){ completedInCycle = 0; setMode('long', {fromAuto}); }
+        else setMode('short', {fromAuto});
+        return;
+      }
+      setMode('focus', {fromAuto});
+    }
+
+    function incrementPomodoro(){
+      state.totalPomodoros += 1;
+      const key = getTodayKey();
+      state.daily[key] = (state.daily[key] ?? 0) + 1;
+      saveState();
+    }
+
+    function beep(){
+      try{
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = 880;
+        g.gain.value = 0.06;
+        o.connect(g); g.connect(ctx.destination);
+        o.start();
+        setTimeout(()=>{ o.stop(); ctx.close(); }, 160);
+      }catch(e){}
+    }
+
+    function sendNotify(title, body){
+      if(!state.notify) return;
+      if(!('Notification' in window)) return;
+      if(Notification.permission !== 'granted') return;
+      new Notification(title, { body });
+    }
+
+    function tick(){
+      const left = endAt - Date.now();
+      if(left <= 0){
+        stopTimer(false);
+        remainMs = 0;
+        render();
+        if(state.sound) beep();
+        sendNotify('時間到！', `${modeText.textContent} 結束了`);
+        if(state.autoSwitch) goNext(true);
+        return;
+      }
+      render();
+    }
+
+    // ====== UI bind ======
+    chips.forEach(c=> c.addEventListener('click', ()=> setMode(c.dataset.mode) ));
+    startBtn.addEventListener('click', ()=> running ? stopTimer(true) : startTimer() );
+    resetBtn.addEventListener('click', resetTimer);
+    skipBtn.addEventListener('click', skipSegment);
+
+    function bindSwitch(el, getter, setter){
+      const update = ()=> el.classList.toggle('on', getter());
+      el.addEventListener('click', ()=>{
+        setter(!getter());
+        saveState();
+        update();
+      });
+      update();
+    }
+    function clamp(n,a,b){ return Math.max(a, Math.min(b, Math.round(n))); }
+    function bindNumber(input, getter, setter){
+      input.value = getter();
+      input.addEventListener('change', ()=>{
+        const v = Number(input.value);
+        if(!Number.isFinite(v)) return;
+        setter(v); saveState();
+        if(!running) remainMs = getModeMs(state.mode);
+        render();
+      });
+    }
+
+    bindSwitch(autoSwitch, ()=>state.autoSwitch, v=>state.autoSwitch=v);
+    bindSwitch(autoStart,  ()=>state.autoStart,  v=>state.autoStart=v);
+    bindSwitch(soundSwitch,()=>state.sound,      v=>state.sound=v);
+
+    bindNumber(focusMin, ()=>state.durations.focus, v=>state.durations.focus=clamp(v,1,180));
+    bindNumber(shortMin, ()=>state.durations.short, v=>state.durations.short=clamp(v,1,60));
+    bindNumber(longMin,  ()=>state.durations.long,  v=>state.durations.long=clamp(v,1,90));
+    bindNumber(longEvery,()=>state.longEvery,       v=>state.longEvery=clamp(v,2,12));
+
+    themeBtn.addEventListener('click', ()=>{
+      state.theme = (state.theme === 'dark') ? 'light' : 'dark';
+      applyTheme(); saveState();
+    });
+    focusBtn.addEventListener('click', ()=>{
+      state.focusOnly = !state.focusOnly;
+      applyFocusOnly(); saveState();
+    });
+    function applyTheme(){ document.documentElement.setAttribute('data-theme', state.theme); }
+    function applyFocusOnly(){
+      document.body.classList.toggle('focusOnly', !!state.focusOnly);
+      focusBtn.classList.toggle('active', !!state.focusOnly);
+    }
+
+    notifyBtn.addEventListener('click', async ()=>{
+      if(!('Notification' in window)) return alert('這台裝置/瀏覽器不支援通知。');
+      if(Notification.permission === 'granted'){
+        state.notify = !state.notify;
+        notifyBtn.classList.toggle('active', state.notify);
+        saveState();
+        return;
+      }
+      const p = await Notification.requestPermission();
+      if(p === 'granted'){
+        state.notify = true;
+        notifyBtn.classList.add('active');
+        saveState();
+        sendNotify('通知已開啟', '時間到我會提醒你');
+      }else alert('你拒絕了通知權限。');
+    });
+
+    clearTodayBtn.addEventListener('click', ()=>{
+      const key = getTodayKey();
+      state.daily[key] = 0;
+      saveState();
+      render();
+    });
+
+    clearAllBtn.addEventListener('click', ()=>{
+      if(!confirm('確定要清空全部統計與設定？')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      completedInCycle = 0;
+      running = false;
+      endAt = null;
+      remainMs = getModeMs(state.mode);
+      applyTheme(); applyFocusOnly();
+      syncNotifyBtn(); syncChips(); syncInputs(); syncLocalMusicUI();
+      render();
+      setLocalStatus('已重置（音樂庫不會被清空，若要清空請按「清空音樂庫」）');
+    });
+
+    function syncNotifyBtn(){ notifyBtn.classList.toggle('active', !!state.notify); }
+    function syncChips(){ chips.forEach(c => c.classList.toggle('active', c.dataset.mode===state.mode)); }
+    function syncInputs(){
+      focusMin.value = state.durations.focus;
+      shortMin.value = state.durations.short;
+      longMin.value  = state.durations.long;
+      longEvery.value= state.longEvery;
+      autoSwitch.classList.toggle('on', !!state.autoSwitch);
+      autoStart.classList.toggle('on',  !!state.autoStart);
+      soundSwitch.classList.toggle('on',!!state.sound);
+    }
+
+    window.addEventListener('keydown', (e)=>{
+      if(e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      if(e.code === 'Space'){ e.preventDefault(); running ? stopTimer(true) : startTimer(); }
+      if(e.key.toLowerCase() === 'r') resetTimer();
+      if(e.key.toLowerCase() === 's') skipSegment();
+    });
+
+    // ===== Local MP3 Player =====
+    function syncLocalMusicUI(){
+      localEnable.classList.toggle('on', !!state.musicLocal.enabled);
+      localVol.value = String(state.musicLocal.volume ?? 20);
+      localVolText.textContent = String(state.musicLocal.volume ?? 20);
+      loopSwitch.classList.toggle('on', !!state.musicLocal.loop);
+
+      bgAudio.volume = (state.musicLocal.volume ?? 20) / 100;
+      bgAudio.loop = !!state.musicLocal.loop;
+    }
+
+    bindSwitch(localEnable, ()=>!!state.musicLocal.enabled, (v)=>{
+      state.musicLocal.enabled = v;
+      saveState();
+      syncLocalMusicUI();
+      if(!v){
+        bgAudio.pause();
+        bgAudio.currentTime = 0;
+        setLocalStatus('已關閉背景音樂');
+      }else{
+        // 如果已經有載入的曲目，就提示可播放
+        if(bgAudio.src){
+          setLocalStatus('已啟用，按「播放」即可', 'ok');
+        }else{
+          setLocalStatus('已啟用，請先加入一首 MP3', '');
+        }
+      }
+    });
+
+    bindSwitch(loopSwitch, ()=>!!state.musicLocal.loop, (v)=>{
+      state.musicLocal.loop = v;
+      saveState();
+      syncLocalMusicUI();
+      setLocalStatus(v ? '循環播放已開啟' : '循環播放已關閉', 'ok');
+    });
+
+    localVol.addEventListener('input', ()=>{
+      const v = Number(localVol.value);
+      state.musicLocal.volume = v;
+      saveState();
+      localVolText.textContent = String(v);
+      bgAudio.volume = v / 100;
+    });
+
+    function setAudioFromBlob(blob){
+      if(currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = URL.createObjectURL(blob);
+      bgAudio.src = currentObjectUrl;
+    }
+
+    async function refreshTrackList(){
+      const tracks = await dbGetAllTracks();
+      tracks.sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
+
+      const prev = trackSelect.value || '';
+      trackSelect.innerHTML = '';
+
+      if(tracks.length === 0){
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '（尚未加入音樂）';
+        trackSelect.appendChild(opt);
+        return;
+      }
+
+      for(const t of tracks){
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.name;
+        trackSelect.appendChild(opt);
+      }
+
+      // 還原選擇：優先 lastTrackId，其次 prev
+      const wanted = state.musicLocal.lastTrackId || prev;
+      if(wanted && tracks.some(x=>x.id===wanted)){
+        trackSelect.value = wanted;
+      }else{
+        trackSelect.value = tracks[0].id;
+        state.musicLocal.lastTrackId = tracks[0].id;
+        saveState();
+      }
+    }
+
+    async function loadSelectedTrackToPlayer(){
+      const id = trackSelect.value;
+      if(!id){
+        bgAudio.removeAttribute('src');
+        setLocalStatus('尚未選擇音樂，請加入 MP3', '');
+        return;
+      }
+      const t = await dbGetTrack(id);
+      if(!t){
+        setLocalStatus('找不到這首（可能已被刪除）', 'bad');
+        return;
+      }
+      state.musicLocal.lastTrackId = id;
+      saveState();
+      setAudioFromBlob(t.blob);
+      syncLocalMusicUI();
+      setLocalStatus(`已載入：${t.name}（按播放即可）`, 'ok');
+    }
+
+    trackSelect.addEventListener('change', ()=>{
+      loadSelectedTrackToPlayer();
+    });
+
+    addTrackBtn.addEventListener('click', async ()=>{
+      const f = filePicker.files?.[0];
+      if(!f){
+        setLocalStatus('請先選擇一個 MP3 檔案（或任何音訊檔）', 'bad');
+        return;
+      }
+      // 可接受 audio/*，但你想要 MP3 的話就挑 .mp3
+      const id = crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + '_' + Math.random().toString(16).slice(2);
+      const track = {
+        id,
+        name: f.name,
+        type: f.type || 'audio/mpeg',
+        blob: f,
+        addedAt: Date.now()
+      };
+      await dbPutTrack(track);
+      await refreshTrackList();
+      trackSelect.value = id;
+      await loadSelectedTrackToPlayer();
+      filePicker.value = '';
+      if(state.musicLocal.enabled){
+        setLocalStatus(`已加入並載入：${track.name}（按播放）`, 'ok');
+      }else{
+        setLocalStatus(`已加入：${track.name}（先把「啟用背景音樂」打開）`, '');
+      }
+    });
+
+    removeTrackBtn.addEventListener('click', async ()=>{
+      const id = trackSelect.value;
+      if(!id) return;
+      if(!confirm('確定要移除這首嗎？（只會從音樂庫刪除，不會刪你電腦檔案）')) return;
+      await dbDeleteTrack(id);
+      if(state.musicLocal.lastTrackId === id){
+        state.musicLocal.lastTrackId = null;
+        saveState();
+      }
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+      bgAudio.removeAttribute('src');
+      await refreshTrackList();
+      await loadSelectedTrackToPlayer();
+      setLocalStatus('已移除該曲目', 'ok');
+    });
+
+    clearMusicBtn.addEventListener('click', async ()=>{
+      if(!confirm('確定要清空整個音樂庫？（不會刪你電腦檔案）')) return;
+      await dbClearAllTracks();
+      state.musicLocal.lastTrackId = null;
+      saveState();
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+      bgAudio.removeAttribute('src');
+      await refreshTrackList();
+      setLocalStatus('音樂庫已清空', 'ok');
+    });
+
+    localPlayBtn.addEventListener('click', async ()=>{
+      if(!state.musicLocal.enabled){
+        state.musicLocal.enabled = true;
+        saveState();
+        syncLocalMusicUI();
+      }
+      if(!bgAudio.src){
+        await loadSelectedTrackToPlayer();
+      }
+      if(!bgAudio.src){
+        setLocalStatus('沒有可播放的音樂，請先加入 MP3', 'bad');
+        return;
+      }
+      try{
+        await bgAudio.play();
+        setLocalStatus('播放中 🎵', 'ok');
+      }catch(e){
+        setLocalStatus('播放被瀏覽器擋住：再按一次播放或點一下頁面空白處', 'bad');
+      }
+    });
+
+    localPauseBtn.addEventListener('click', ()=>{
+      bgAudio.pause();
+      setLocalStatus('已暫停', '');
+    });
+
+    localStopBtn.addEventListener('click', ()=>{
+      bgAudio.pause();
+      bgAudio.currentTime = 0;
+      setLocalStatus('已停止', '');
+    });
+
+    bgAudio.addEventListener('ended', ()=>{
+      if(!bgAudio.loop){
+        setLocalStatus('播放結束（未循環）', '');
+      }
+    });
+
+    // init
+    applyTheme();
+    applyFocusOnly();
+    syncNotifyBtn();
+    syncInputs();
+    syncLocalMusicUI();
+    setMode(state.mode);
+    render();
+
+    // 載入音樂庫 + 自動載入上次那首（不用你再選一次）
+    (async ()=>{
+      try{
+        await refreshTrackList();
+        if(state.musicLocal.lastTrackId){
+          trackSelect.value = state.musicLocal.lastTrackId;
+        }
+        await loadSelectedTrackToPlayer();
+      }catch(e){
+        setLocalStatus('音樂庫初始化失敗（可能瀏覽器限制 IndexedDB）', 'bad');
+      }
+    })();
+  </script>
+</body>
+</html>
